@@ -1,0 +1,51 @@
+version: "3.9"
+services:
+  db:
+    image: postgres:15
+    container_name: schp_db
+    environment:
+      POSTGRES_USER: schp
+      POSTGRES_PASSWORD: schp_password
+      POSTGRES_DB: schp
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./backend/sql/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U schp -d schp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: schp_backend
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      DATABASE_URL: postgres://schp:schp_password@db:5432/schp
+      JWT_SECRET: dev_secret_change_me
+      TWILIO_ACCOUNT_SID: ""
+      TWILIO_AUTH_TOKEN: ""
+      SENDGRID_API_KEY: ""
+      COMM_WEB_API_KEY: ""
+    ports:
+      - "4000:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: schp_frontend
+    environment:
+      VITE_API_BASE_URL: http://localhost:4000/api/v1
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  db_data:
+
